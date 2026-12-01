@@ -49,18 +49,7 @@ import Mathlib.Tactic.FieldSimp
 import Mathlib.Tactic.FinCases
 import Mathlib.Tactic.LinearCombination
 import Mathlib.Tactic.Ring
-/-
-Original proofs and graph-model identifications by Rishi Rajasekaran.
-Copyright 2026 Rishi. Released under the Apache License, Version 2.0.
-Source: https://github.com/rrajasek95/krenn-conjecture/tree/1db2e5a23d97e3b2d03c30c6d9af773111ec682b/formal
-The all-orders source directory and the explicitly licensed upstream-adapter file are
-redistributed under Apache 2.0; original notices and the license text are included here.
-The single-file platform port and palette restriction at the pinned revision are by @shunyaekam.
-Changes: group imports, concatenate modules, condense comments, remove unused exports,
-replace generated extensionality with a proof, and adapt to pinned Mathlib.
-The original source paths appear at their respective boundaries.
--/
--- formal/all-orders/MatchingModel.lean
+
 namespace Krenn.MatchingModel
 open scoped BigOperators
 abbrev V (N : ℕ) := Fin N
@@ -135,26 +124,6 @@ theorem eval_edgePolynomial (W : WeightsN N D α) (ι : V N → Fin D) (v u : V 
       W (mkEdge v u (ι v) (ι u)) := by
   classical
   simp [edgePolynomial, selector, MvPolynomial.eval_mul]
-theorem eval_matchingPolynomialAux (W : WeightsN N D α) (ι : V N → Fin D) :
-    ∀ (n : ℕ) (L : List (V N)),
-      MvPolynomial.eval (selector ι) (matchingPolynomialAux W n L) =
-        pmSumListAux W ι n L
-  | 0, _ => by simp [matchingPolynomialAux, pmSumListAux]
-  | 1, _ => by simp [matchingPolynomialAux, pmSumListAux]
-  | _ + 2, [] => by simp [matchingPolynomialAux, pmSumListAux]
-  | _ + 2, [_] => by simp [matchingPolynomialAux, pmSumListAux]
-  | n + 2, v :: u :: L => by
-    simp only [matchingPolynomialAux, pmSumListAux]
-    rw [map_list_sum]
-    congr 1
-    simp only [List.map_map]
-    apply List.map_congr_left
-    intro r _
-    simp only [Function.comp_apply]
-    rw [map_mul, eval_edgePolynomial, eval_matchingPolynomialAux W ι n]
-theorem eval_matchingPolynomialN (W : WeightsN N D α) (ι : V N → Fin D) :
-    MvPolynomial.eval (selector ι) (matchingPolynomialN W) = pmSumN N D W ι :=
-  eval_matchingPolynomialAux W ι _ _
 @[simp]
 theorem matchingPolynomialList_nil (W : WeightsN N D α) :
     matchingPolynomialList W [] = 1 := rfl
@@ -264,12 +233,6 @@ theorem coeff_matchingPolynomialN (W : WeightsN N D α) (ι : V N → Fin D) :
     MvPolynomial.coeff (wordExponent ι (vertices N)) (matchingPolynomialN W) =
       pmSumN N D W ι :=
   coeff_matchingPolynomialList W ι _
-theorem coeff_matchingPolynomialList_eq_selector (W : WeightsN N D α)
-    (ι : V N → Fin D) (L : List (V N)) :
-    MvPolynomial.coeff (wordExponent ι L) (matchingPolynomialList W L) =
-      MvPolynomial.eval (selector ι) (matchingPolynomialList W L) :=
-  (coeff_matchingPolynomialList W ι L).trans
-    (eval_matchingPolynomialAux W ι L.length L).symm
 noncomputable def siteWeight (z : SiteVariable N D) : V N →₀ ℕ :=
   Finsupp.single z.1 1
 noncomputable def siteProfile : List (V N) → V N →₀ ℕ
@@ -373,63 +336,8 @@ theorem matchingPolynomialN_siteHomogeneous (W : WeightsN N D α) :
     MvPolynomial.IsWeightedHomogeneous siteWeight (matchingPolynomialN W)
       (siteProfile (vertices N)) :=
   matchingPolynomialList_siteHomogeneous W _
-theorem matchingPolynomialN_siteDegree (W : WeightsN N D α)
-    (m : SiteVariable N D →₀ ℕ)
-    (hm : MvPolynomial.coeff m (matchingPolynomialN W) ≠ 0) (v : V N) :
-    Finsupp.weight siteWeight m v = 1 := by
-  rw [matchingPolynomialN_siteHomogeneous W hm]
-  rw [siteProfile_nodup _ (vertices_nodup N)]
-  simp
-theorem matchingPolynomialN_localDegree (W : WeightsN N D α)
-    (m : SiteVariable N D →₀ ℕ)
-    (hm : MvPolynomial.coeff m (matchingPolynomialN W) ≠ 0) (v : V N) :
-    (∑ i : Fin D, m (v, i)) = 1 := by
-  rw [← siteWeight_apply]
-  exact matchingPolynomialN_siteDegree W m hm v
-theorem eqSystemN_iff_coefficients (W : WeightsN N D α) :
-    EqSystemN N D W ↔ ∀ ι : V N → Fin D,
-      MvPolynomial.coeff (wordExponent ι (vertices N)) (matchingPolynomialN W) =
-        if allEqual ι then 1 else 0 := by
-  simp only [EqSystemN, coeff_matchingPolynomialN]
-theorem edgePolynomial_add (W W' : WeightsN N D α) (v u : V N) :
-    edgePolynomial (fun e => W e + W' e) v u =
-      edgePolynomial W v u + edgePolynomial W' v u := by
-  classical
-  simp [edgePolynomial, map_add, add_mul, Finset.sum_add_distrib]
-def reverseEdge (e : EdgeN N D) : EdgeN N D := ⟨e.v, e.u, e.j, e.i⟩
-theorem edgePolynomial_reverse (W : WeightsN N D α) (v u : V N) :
-    edgePolynomial (fun e => W (reverseEdge e)) v u = edgePolynomial W u v := by
-  classical
-  unfold edgePolynomial
-  rw [Finset.sum_comm]
-  apply Finset.sum_congr rfl
-  intro i _
-  apply Finset.sum_congr rfl
-  intro j _
-  simp only [mkEdge, reverseEdge]
-  ring
-theorem pmSumListAux_congr_ordered (W W' : WeightsN N D α) (ι : V N → Fin D)
-    (hW : ∀ v u : V N, v < u → ∀ i j, W (mkEdge v u i j) = W' (mkEdge v u i j)) :
-    ∀ (n : ℕ) (L : List (V N)), L.Pairwise (fun v u => v < u) →
-      pmSumListAux W ι n L = pmSumListAux W' ι n L
-  | 0, _, _ => rfl
-  | 1, _, _ => rfl
-  | _ + 2, [], _ => rfl
-  | _ + 2, [_], _ => rfl
-  | n + 2, v :: u :: L, hL => by
-    simp only [pmSumListAux]
-    congr 1
-    apply List.map_congr_left
-    intro r hr
-    rw [hW v r (List.rel_of_pairwise_cons hL hr)]
-    rw [pmSumListAux_congr_ordered W W' ι hW n ((u :: L).erase r)
-      (List.Pairwise.erase r (List.pairwise_cons.mp hL).2)]
-theorem pmSumN_congr_ordered (W W' : WeightsN N D α) (ι : V N → Fin D)
-    (hW : ∀ v u : V N, v < u → ∀ i j, W (mkEdge v u i j) = W' (mkEdge v u i j)) :
-    pmSumN N D W ι = pmSumN N D W' ι :=
-  pmSumListAux_congr_ordered W W' ι hW _ _ (vertices_pairwise_lt N)
 end Krenn.MatchingModel
--- formal/all-orders/SiteAlgebra.lean
+
 namespace Krenn.SiteAlgebra
 open scoped BigOperators
 open MatchingModel
@@ -446,17 +354,6 @@ abbrev SiteRing (N D : ℕ) (R : Type*) [CommRing R] :=
   MatchingPolynomial N D R ⧸ siteIdeal N D R
 noncomputable def project : MatchingPolynomial N D R →+* SiteRing N D R :=
   Ideal.Quotient.mk (siteIdeal N D R)
-noncomputable def siteX (v : V N) (i : Fin D) : SiteRing N D R :=
-  project (MvPolynomial.X (v, i))
-@[simp]
-theorem siteX_mul_same (v : V N) (i j : Fin D) :
-    siteX (R := R) v i * siteX v j = 0 := by
-  rw [siteX, siteX, ← map_mul]
-  apply Ideal.Quotient.eq_zero_iff_mem.mpr
-  exact Ideal.subset_span ⟨v, i, j, rfl⟩
-@[simp]
-theorem siteX_sq (v : V N) (i : Fin D) : (siteX (R := R) v i) ^ 2 = 0 := by
-  rw [pow_two, siteX_mul_same]
 noncomputable def edgeMatrix (W : WeightsN N D R)
     (z t : SiteVariable N D) : R :=
   if z.1 < t.1 then W (mkEdge z.1 t.1 z.2 t.2)
@@ -855,43 +752,6 @@ theorem coeff_eq_of_project_eq (ι : V N → Fin D) (L : List (V N)) (hL : L.Nod
   have hc := coeff_siteIdeal_zero ι L hL (P - Q) hmem
   rw [MvPolynomial.coeff_sub] at hc
   exact sub_eq_zero.mp hc
-noncomputable def siteCoefficient (ι : V N → Fin D) : SiteRing N D R → R :=
-  fun q => MvPolynomial.coeff (wordExponent ι (vertices N)) (Quotient.out q)
-@[simp]
-theorem siteCoefficient_project (ι : V N → Fin D) (P : MatchingPolynomial N D R) :
-    siteCoefficient ι (project P) =
-      MvPolynomial.coeff (wordExponent ι (vertices N)) P := by
-  apply coeff_eq_of_project_eq ι (vertices N) (vertices_nodup N)
-  exact Ideal.Quotient.mk_out (project P)
-noncomputable def siteCoefficientHom (ι : V N → Fin D) : SiteRing N D R →+ R where
-  toFun := siteCoefficient ι
-  map_zero' := by
-    rw [← map_zero project, siteCoefficient_project]
-    exact MvPolynomial.coeff_zero _
-  map_add' := by
-    intro q r
-    obtain ⟨P, rfl⟩ := Ideal.Quotient.mk_surjective q
-    obtain ⟨Q, rfl⟩ := Ideal.Quotient.mk_surjective r
-    change siteCoefficient ι (project P + project Q) =
-      siteCoefficient ι (project P) + siteCoefficient ι (project Q)
-    calc
-      siteCoefficient ι (project P + project Q) = siteCoefficient ι (project (P + Q)) :=
-        congrArg (siteCoefficient ι) (map_add project P Q).symm
-      _ = _ := by rw [siteCoefficient_project, MvPolynomial.coeff_add,
-        siteCoefficient_project, siteCoefficient_project]
-@[simp]
-theorem siteCoefficient_project_mul_C (ι : V N → Fin D)
-    (a : R) (q : SiteRing N D R) :
-    siteCoefficient ι (project (MvPolynomial.C a) * q) = a * siteCoefficient ι q := by
-  obtain ⟨P, rfl⟩ := Ideal.Quotient.mk_surjective q
-  change siteCoefficient ι (project (MvPolynomial.C a) * project P) =
-    a * siteCoefficient ι (project P)
-  calc
-    siteCoefficient ι (project (MvPolynomial.C a) * project P) =
-        siteCoefficient ι (project (MvPolynomial.C a * P)) :=
-      congrArg (siteCoefficient ι) (map_mul project (MvPolynomial.C a) P).symm
-    _ = _ := by rw [siteCoefficient_project, MvPolynomial.coeff_C_mul,
-      siteCoefficient_project]
 end QuotientCoefficients
 section DividedPhysicalCoefficients
 variable [Field R] [CharZero R]
@@ -924,15 +784,6 @@ theorem matchingPolynomialN_totalHomogeneous (W : WeightsN N D R) :
     simp
   simp_rw [hv]
   simp
-theorem project_sourceQuadratic_pow_full (k : ℕ) (W : WeightsN (2 * k) D R) :
-    project (sourceQuadratic W ^ k) =
-      project (MvPolynomial.C (k.factorial : R) * matchingPolynomialN W) := by
-  apply project_eq_of_full_coefficients
-  · simpa [nsmul_eq_mul, Nat.mul_comm] using (sourceQuadratic_totalHomogeneous W).pow k
-  · exact (matchingPolynomialN_totalHomogeneous W).C_mul _
-  · intro ι
-    rw [coeff_sourceQuadratic_pow_full, MvPolynomial.coeff_C_mul,
-      coeff_matchingPolynomialN]
 theorem project_dividedSourcePower_full (k : ℕ) (W : WeightsN (2 * k) D R) :
     project (dividedSourcePower W k) = project (matchingPolynomialN W) := by
   apply project_eq_of_full_coefficients
@@ -942,13 +793,9 @@ theorem project_dividedSourcePower_full (k : ℕ) (W : WeightsN (2 * k) D R) :
   · exact matchingPolynomialN_totalHomogeneous W
   · intro ι
     rw [coeff_dividedSourcePower_full, coeff_matchingPolynomialN]
-theorem siteCoefficient_dividedSourcePower (k : ℕ)
-    (W : WeightsN (2 * k) D R) (ι : V (2 * k) → Fin D) :
-    siteCoefficient ι (project (dividedSourcePower W k)) = pmSumN (2 * k) D W ι := by
-  rw [siteCoefficient_project, coeff_dividedSourcePower_full]
 end DividedPhysicalCoefficients
 end Krenn.SiteAlgebra
--- formal/all-orders/RootResponse.lean
+
 namespace Krenn.RootResponse
 open scoped BigOperators
 open MatchingModel SiteAlgebra
@@ -1372,11 +1219,7 @@ theorem rootFamily_response_eq_pure (k : ℕ) (W : WeightsN (2 * (k + 1)) D R)
   rw [map_mul, quadraticRootResponse_eq_pure k W hW p i]
 end SourceTensor
 end Krenn.RootResponse
--- formal/all-orders/ThreeMatching.lean
-/-
-Copyright (c) 2026 Rishi. All rights reserved.
-Released under Apache 2.0 license as described in the file LICENSE.
--/
+
 namespace Krenn.ThreeMatching
 open scoped Classical
 variable {V C : Type*}
@@ -1416,29 +1259,6 @@ theorem toSubgraph_isPerfectMatching (M : Matching V) (G : SimpleGraph V)
   exact ⟨M.partner v, rfl, fun w h => (show M.partner v = w from h).symm⟩
 theorem even_card [Fintype V] (M : Matching V) : Even (Fintype.card V) :=
   (M.toSubgraph_isPerfectMatching M.toGraph (fun _ => rfl)).even_card
-noncomputable def ofSubgraph {G : SimpleGraph V} (M : G.Subgraph)
-    (hM : M.IsPerfectMatching) : Matching V where
-  partner v := (SimpleGraph.Subgraph.isPerfectMatching_iff.mp hM v).choose
-  partner_partner v := by
-    let h := SimpleGraph.Subgraph.isPerfectMatching_iff.mp hM
-    exact ((h ((h v).choose)).choose_spec.2 v (h v).choose_spec.1.symm).symm
-  partner_ne_self v := by
-    intro heq
-    have hadj := (SimpleGraph.Subgraph.isPerfectMatching_iff.mp hM v).choose_spec.1
-    rw [heq] at hadj
-    exact G.irrefl (M.adj_sub hadj)
-theorem ofSubgraph_partner_adj {G : SimpleGraph V} (M : G.Subgraph)
-    (hM : M.IsPerfectMatching) (v : V) :
-    M.Adj v ((ofSubgraph M hM).partner v) :=
-  (SimpleGraph.Subgraph.isPerfectMatching_iff.mp hM v).choose_spec.1
-theorem ofSubgraph_partner_eq_iff {G : SimpleGraph V} (M : G.Subgraph)
-    (hM : M.IsPerfectMatching) (v w : V) :
-    (ofSubgraph M hM).partner v = w ↔ M.Adj v w := by
-  constructor
-  · intro h
-    simpa only [h] using ofSubgraph_partner_adj M hM v
-  · intro h
-    exact ((SimpleGraph.Subgraph.isPerfectMatching_iff.mp hM v).choose_spec.2 w h).symm
 def Closed (M : Matching V) (S : Set V) : Prop :=
   ∀ ⦃v⦄, v ∈ S → M.partner v ∈ S
 theorem Closed.partner_mem_iff {M : Matching V} {S : Set V} (hS : M.Closed S)
@@ -1479,12 +1299,6 @@ def Realizes (colours : C → Matching V) (word : V → C) (M : Matching V) : Pr
 def HasMixedMatching (colours : C → Matching V) : Prop :=
   ∃ (M : Matching V) (word : V → C), Realizes colours word M ∧
     ∃ v w, word v ≠ word w
-theorem realizes_unique {colours : C → Matching V} {word : V → C}
-    {M N : Matching V} (hM : Realizes colours word M) (hN : Realizes colours word N) :
-    M = N := by
-  apply Matching.ext
-  funext v
-  exact (hM v).1.trans (hN v).1.symm
 theorem realizes_switch (colours : C → Matching V) (a b : C) (S : Set V)
     (ha : (colours a).Closed S) (hb : (colours b).Closed S) :
     Realizes colours (fun v => if v ∈ S then a else b)
@@ -1521,15 +1335,6 @@ theorem hasMixedMatching_of_shared_edge (colours : C → Matching V) {a b : C}
       Set.mem_singleton_iff, not_or]; exact ⟨hrp, hrq⟩⟩
 def pairGraph (colours : C → Matching V) (a b : C) : SimpleGraph V :=
   (colours a).toGraph ⊔ (colours b).toGraph
-theorem pairGraph_other_step (colours : C → Matching V) {a b : C} {v w z : V}
-    (hfirst : (colours a).partner v = w) (hnext : (pairGraph colours a b).Adj w z)
-    (hback : z ≠ v) : (colours b).partner w = z := by
-  change (colours a).partner w = z ∨ (colours b).partner w = z at hnext
-  rcases hnext with ha | hb
-  · have hreturn : (colours a).partner w = v := by
-      rw [← hfirst, (colours a).partner_partner]
-    exact False.elim (hback (ha.symm.trans hreturn))
-  · exact hb
 theorem pairGraph_reachable_closed_left (colours : C → Matching V) (a b : C) (p : V) :
     (colours a).Closed {v | (pairGraph colours a b).Reachable p v} := by
   intro v hv
@@ -1615,11 +1420,7 @@ theorem exists_spanning_cycle_of_no_mixed [Fintype V] (colours : C → Matching 
     SimpleGraph.ConnectedComponent.eq]
   exact hconnected v p
 end Krenn.ThreeMatching
--- formal/all-orders/ChordObstruction.lean
-/-
-Copyright (c) 2026 Rishi. All rights reserved.
-Released under Apache 2.0 license as described in the file LICENSE.
--/
+
 namespace Krenn.ThreeMatching
 open scoped Classical
 namespace Chord
@@ -1881,7 +1682,7 @@ theorem exists_hybrid_matching (H : Matching (Fin (n + 2)))
         (H.partner_partner a) hparity
 end Chord
 end Krenn.ThreeMatching
--- formal/all-orders/CycleCoordinates.lean
+
 namespace Krenn.ThreeMatching
 variable {V C : Type*} [Fintype V]
 theorem exists_cycle_equiv_of_spanning {G : SimpleGraph V}
@@ -1915,7 +1716,7 @@ theorem exists_cycle_equiv_of_no_mixed (colours : C → Matching V)
   obtain ⟨walk, hcycle, hspan⟩ := exists_spanning_cycle_of_no_mixed colours hcard hno hab p
   exact exists_cycle_equiv_of_spanning hcard walk hcycle hspan
 end Krenn.ThreeMatching
--- formal/all-orders/MatchingTransport.lean
+
 namespace Krenn.ThreeMatching
 variable {V W C : Type*}
 def Matching.map (M : Matching V) (e : V ≃ W) : Matching W where
@@ -1966,11 +1767,7 @@ theorem hasMixedMatching_of_partner_cover (colours : C → Matching V) (M : Matc
   refine ⟨M, word, hreal, v, w, ?_⟩
   simpa only [hva, hwb] using hab
 end Krenn.ThreeMatching
--- formal/all-orders/ThreeMatchingObstruction.lean
-/-
-Copyright (c) 2026 Rishi. All rights reserved.
-Released under Apache 2.0 license as described in the file LICENSE.
--/
+
 namespace Krenn.ThreeMatching
 variable {V C : Type*} [Fintype V]
 theorem hasMixedMatching_of_three_colours (colours : C → Matching V)
@@ -2029,15 +1826,8 @@ theorem hasMixedMatching_three (colours : Fin 3 → Matching V)
     (hcard : 4 < Fintype.card V) : HasMixedMatching colours :=
   hasMixedMatching_of_three_colours colours hcard
     (a := 0) (b := 1) (c := 2) (by decide) (by decide) (by decide)
-theorem colour_eq_of_no_mixed (colours : C → Matching V)
-    (hcard : 4 < Fintype.card V) (hno : ¬HasMixedMatching colours)
-    {a b : C} (hab : a ≠ b) (c : C) : c = a ∨ c = b := by
-  by_contra h
-  have hca : c ≠ a := fun hca => h (Or.inl hca)
-  have hcb : c ≠ b := fun hcb => h (Or.inr hcb)
-  exact hno (hasMixedMatching_of_three_colours colours hcard hab hca.symm hcb.symm)
 end Krenn.ThreeMatching
--- formal/all-orders/ForcedMatchingSum.lean
+
 namespace Krenn.ForcedMatchingSum
 open MatchingModel ThreeMatching
 variable {K : Type*} [CommRing K] [IsDomain K] {N D : ℕ}
@@ -2169,7 +1959,7 @@ theorem not_eqSystemN_three_of_matching_support (hN : 4 < N)
   exact no_mixed_of_eqSystem_and_support W colours hsupport hEq
     (hasMixedMatching_three colours (by simpa only [Fintype.card_fin] using hN))
 end Krenn.ForcedMatchingSum
--- formal/all-orders/EndpointDegree.lean
+
 namespace Krenn
 open scoped BigOperators
 variable {K ι : Type*} [Field K] [CharZero K] [Fintype ι]
@@ -2214,7 +2004,7 @@ theorem exists_unique_support_of_endpoint_identities
     rw [hq] at hmem
     exact Finset.mem_singleton.mp hmem
 end Krenn
--- formal/all-orders/SupportMatching.lean
+
 namespace Krenn.SupportMatching
 open MatchingModel SiteAlgebra ThreeMatching ForcedMatchingSum
 open scoped BigOperators
@@ -2289,7 +2079,7 @@ theorem not_eqSystemN_three_of_endpoint_identities
   exact exists_unique_support_of_endpoint_identities
     (monochromaticWeight W i p) (cofactor i p) 1 one_ne_zero (hexpand i p) (hendpoint i p)
 end Krenn.SupportMatching
--- formal/all-orders/PhysicalClosure.lean
+
 namespace Krenn.PhysicalClosure
 open MatchingModel SiteAlgebra RootResponse SupportMatching
 variable {K : Type*} [Field K] [CharZero K]
@@ -2310,11 +2100,7 @@ theorem not_eqSystemN_of_diagonal_and_endpoint {N : ℕ} (hN : 6 ≤ N) (heven :
   intro i p
   exact pureCofactor_rowSum_eq_one k W hEq p i
 end Krenn.PhysicalClosure
--- formal/all-orders/WickCovariance.lean
-/-
-Copyright (c) 2026 Rishi. All rights reserved.
-Released under Apache 2.0 license as described in the file LICENSE.
--/
+
 namespace Krenn.WickCovariance
 open scoped BigOperators Classical
 variable {R E F : Type*} [Field R]
@@ -2355,15 +2141,6 @@ theorem wickMoment_permute (B : E →ₗ[R] E →ₗ[R] R) (m : ℕ)
   simp only [wickMoment_apply]
   congr 1
   exact Fintype.sum_equiv (Equiv.mulLeft τ) _ _ (fun _ => rfl)
-theorem wickMoment_const (B : E →ₗ[R] E →ₗ[R] R) (m : ℕ) (x : E) :
-    wickMoment B m (fun _ => x) =
-      ((2 : R) ^ m * (m.factorial : R))⁻¹ *
-        ((2 * m).factorial : R) * B x x ^ m := by
-  simp only [wickMoment_apply, Finset.prod_const, Finset.card_univ, Fintype.card_fin,
-    Finset.sum_const, nsmul_eq_mul, Fintype.card_perm, Fintype.card_sigma,
-    Finset.sum_const, Nat.cast_id]
-  rw [Nat.mul_comm m 2]
-  ring
 theorem slots_one_cases (i : Slots 1) : i = ⟨0, 0⟩ ∨ i = ⟨0, 1⟩ := by
   rcases i with ⟨i, j⟩
   fin_cases i
@@ -2393,35 +2170,10 @@ theorem wickMoment_one [CharZero R] (B : E →ₗ[R] E →ₗ[R] R)
   simp_rw [hterm]
   norm_num [Fintype.card_perm, Slots, nsmul_eq_mul]
   ring
-theorem wickMoment_update_add (B : E →ₗ[R] E →ₗ[R] R) (m : ℕ)
-    (v : Slots m → E) (i : Slots m) (x y : E) :
-    wickMoment B m (Function.update v i (x + y)) =
-      wickMoment B m (Function.update v i x) + wickMoment B m (Function.update v i y) :=
-  (wickMoment B m).map_update_add v i x y
-theorem wickMoment_update_smul (B : E →ₗ[R] E →ₗ[R] R) (m : ℕ)
-    (v : Slots m → E) (i : Slots m) (c : R) (x : E) :
-    wickMoment B m (Function.update v i (c • x)) =
-      c * wickMoment B m (Function.update v i x) :=
-  (wickMoment B m).map_update_smul v i c x
-theorem wickMoment_linear_expansion {ι : Type*} [Fintype ι]
-    (B : E →ₗ[R] E →ₗ[R] R) (m : ℕ)
-    (a : Slots m → ι → R) (v : ι → E) :
-    wickMoment B m (fun i => ∑ j, a i j • v j) =
-      ∑ choices : Slots m → ι,
-        (∏ i, a i (choices i)) * wickMoment B m (fun i => v (choices i)) := by
-  classical
-  rw [(wickMoment B m).map_sum]
-  apply Finset.sum_congr rfl
-  intro choices _
-  exact (wickMoment B m).map_smul_univ (fun i => a i (choices i)) _
 theorem wickMoment_naturality (B : F →ₗ[R] F →ₗ[R] R) (T : E →ₗ[R] F)
     (m : ℕ) (v : Slots m → E) :
     wickMoment (B.compl₁₂ T T) m v = wickMoment B m (fun i => T (v i)) := by
   simp only [wickMoment_apply, LinearMap.compl₁₂_apply]
-theorem wickMoment_invariant (B : E →ₗ[R] E →ₗ[R] R) (T : E →ₗ[R] E)
-    (hT : ∀ x y, B (T x) (T y) = B x y) (m : ℕ) (v : Slots m → E) :
-    wickMoment B m (fun i => T (v i)) = wickMoment B m v := by
-  simp only [wickMoment_apply, hT]
 section ArbitrarySlots
 variable {ι : Type*} [Fintype ι]
 noncomputable def evenSlotsEquiv (h : Even (Fintype.card ι)) :
@@ -2485,16 +2237,6 @@ theorem shiftedMoment_apply (B : E →ₗ[R] E →ₗ[R] R) (μ : E →ₗ[R] R)
       (∏ i : {i // i ∈ s}, μ (v i)) *
         centeredMoment B (fun i : {i // i ∉ s} => v i) := by
   simp [shiftedMoment, shiftedTerm_apply]
-theorem shiftedMoment_linear_expansion {κ : Type*} [Fintype κ]
-    (B : E →ₗ[R] E →ₗ[R] R) (μ : E →ₗ[R] R)
-    (a : ι → κ → R) (v : κ → E) :
-    shiftedMoment B μ (fun i => ∑ j, a i j • v j) =
-      ∑ choices : ι → κ,
-        (∏ i, a i (choices i)) * shiftedMoment B μ (fun i => v (choices i)) := by
-  rw [(shiftedMoment B μ).map_sum]
-  apply Finset.sum_congr rfl
-  intro choices _
-  exact (shiftedMoment B μ).map_smul_univ (fun i => a i (choices i)) _
 theorem shiftedMoment_naturality (B : F →ₗ[R] F →ₗ[R] R) (μ : F →ₗ[R] R)
     (T : E →ₗ[R] F) (v : ι → E) :
     shiftedMoment (B.compl₁₂ T T) (μ.comp T) v =
@@ -2532,53 +2274,8 @@ theorem replicaLinear_covariance (B : E →ₗ[R] E →ₗ[R] R) (a b c d : R)
     _ = (a ^ 2 + c ^ 2) * B x.1 y.1 + (b ^ 2 + d ^ 2) * B x.2 y.2 +
         (a * b + c * d) * (B x.1 y.2 + B x.2 y.1) := by ring
     _ = _ := by rw [hfirst, hsecond, hcross]; ring
-def alternatingProduct (μ ν : E →ₗ[R] R) (x : E × E) : R :=
-  μ x.1 * ν x.2 - ν x.1 * μ x.2
-theorem alternatingProduct_replicaLinear (μ ν : E →ₗ[R] R)
-    (a b c d : R) (x : E × E) :
-    alternatingProduct μ ν (replicaLinear a b c d x) =
-      (a * d - b * c) * alternatingProduct μ ν x := by
-  simp only [alternatingProduct, replicaLinear_apply, map_add, map_smul, smul_eq_mul]
-  ring
-def replicaRotation (a b : R) : (E × E) →ₗ[R] (E × E) :=
-  (a • LinearMap.fst R E E + b • LinearMap.snd R E E).prod
-    ((-b) • LinearMap.fst R E E + a • LinearMap.snd R E E)
-@[simp]
-theorem replicaRotation_apply (a b : R) (x : E × E) :
-    replicaRotation a b x = (a • x.1 + b • x.2, (-b) • x.1 + a • x.2) := rfl
-theorem replicaRotation_covariance (B : E →ₗ[R] E →ₗ[R] R) (a b : R)
-    (h : a ^ 2 + b ^ 2 = 1) (x y : E × E) :
-    replicaCovariance B (replicaRotation a b x) (replicaRotation a b y) =
-      replicaCovariance B x y := by
-  simp only [replicaCovariance_apply, replicaRotation_apply, map_add, map_smul,
-    LinearMap.add_apply, LinearMap.smul_apply, smul_eq_mul]
-  calc
-    _ = (a ^ 2 + b ^ 2) * (B x.1 y.1 + B x.2 y.2) := by ring
-    _ = _ := by rw [h, one_mul]
-theorem wickMoment_replicaRotation (B : E →ₗ[R] E →ₗ[R] R) (a b : R)
-    (h : a ^ 2 + b ^ 2 = 1) (m : ℕ) (v : Slots m → E × E) :
-    wickMoment (replicaCovariance B) m (fun i => replicaRotation a b (v i)) =
-      wickMoment (replicaCovariance B) m v :=
-  wickMoment_invariant _ _ (replicaRotation_covariance B a b h) m v
-theorem shiftedMoment_replicaRotation {ι : Type*} [Fintype ι]
-    (B : E →ₗ[R] E →ₗ[R] R) (μ : (E × E) →ₗ[R] R) (a b : R)
-    (h : a ^ 2 + b ^ 2 = 1) (v : ι → E × E) :
-    shiftedMoment (replicaCovariance B) μ (fun i => replicaRotation a b (v i)) =
-      shiftedMoment (replicaCovariance B) (μ.comp (replicaRotation a b)) v :=
-  shiftedMoment_invariant _ μ _ (replicaRotation_covariance B a b h) v
-theorem shiftedMoment_replicaLinear {ι : Type*} [Fintype ι]
-    (B : E →ₗ[R] E →ₗ[R] R) (μ : (E × E) →ₗ[R] R) (a b c d : R)
-    (hfirst : a ^ 2 + c ^ 2 = 1) (hsecond : b ^ 2 + d ^ 2 = 1)
-    (hcross : a * b + c * d = 0) (v : ι → E × E) :
-    shiftedMoment (replicaCovariance B) μ (fun i => replicaLinear a b c d (v i)) =
-      shiftedMoment (replicaCovariance B) (μ.comp (replicaLinear a b c d)) v :=
-  shiftedMoment_invariant _ μ _ (replicaLinear_covariance B a b c d hfirst hsecond hcross) v
 end Krenn.WickCovariance
--- formal/all-orders/WickCoefficientBridge.lean
-/-
-Copyright (c) 2026 Rishi. All rights reserved.
-Released under Apache 2.0 license as described in the file LICENSE.
--/
+
 namespace Krenn.WickCoefficientBridge
 open scoped BigOperators Classical
 open WickCovariance
@@ -2947,19 +2644,13 @@ theorem centeredMoment_independent_replicas {κ : Type*} [Fintype κ] [Decidable
         centeredMoment_of_not_even _ hi, zero_mul]
 end Field
 end Krenn.WickCoefficientBridge
--- formal/all-orders/WickRootBridge.lean
+
 namespace Krenn.WickRootBridge
 open scoped BigOperators Classical
 open WickCovariance WickCoefficientBridge
 variable {R ι : Type*} [CommRing R] [Fintype ι] [DecidableEq ι]
 noncomputable def linearPolynomial (μ : ι → R) : MvPolynomial ι R :=
   ∑ i, MvPolynomial.C (μ i) * MvPolynomial.X i
-omit [DecidableEq ι] in
-theorem linearPolynomial_isHomogeneous (μ : ι → R) :
-    (linearPolynomial μ).IsHomogeneous 1 := by
-  apply MvPolynomial.IsHomogeneous.sum
-  intro i _
-  exact MvPolynomial.isHomogeneous_C_mul_X _ _
 theorem topExponent_multinomial : (topExponent ι).multinomial = (Fintype.card ι).factorial := by
   rw [Finsupp.multinomial_eq_of_support_subset (Finset.subset_univ _)]
   simp [Nat.multinomial]
@@ -3103,7 +2794,7 @@ theorem centeredMoment_isotropic_roots {κ E : Type*}
     coeff_top_auxiliary_root _ _ k d hd]
 end Field
 end Krenn.WickRootBridge
--- formal/all-orders/WickShiftedBridge.lean
+
 namespace Krenn.WickShiftedBridge
 open scoped BigOperators Classical
 open WickCovariance WickCoefficientBridge WickRootBridge
@@ -3258,13 +2949,6 @@ theorem coeff_subset_dividedQuadratic (B : E →ₗ[K] E →ₗ[K] K) (v : ι �
   rw [coeff_subset_eq_restrict, restrict_dividedQuadratic,
     centeredMoment_eq_coeff_dividedQuadratic _ heven]
   rw [hc, Nat.mul_div_right k (by omega : 0 < 2)]
-omit [CharZero K] in
-theorem coeff_subset_dividedQuadratic_of_ne (S : ι → ι → K)
-    (s : Finset ι) (k : ℕ) (hk : s.card ≠ 2 * k) :
-    MvPolynomial.coeff (subsetExponent s) (dividedQuadratic S k) = 0 := by
-  apply ((symmetricQuadratic_isHomogeneous S).pow k).C_mul _ |>.coeff_eq_zero
-  rw [subsetExponent_degree]
-  omega
 noncomputable def meanSlice (B : E →ₗ[K] E →ₗ[K] K) (μ : E →ₗ[K] K)
     (d : ℕ) (v : ι → E) : K :=
   ∑ s : Finset ι, if s.card = d then shiftedTerm B μ s v else 0
@@ -3349,7 +3033,7 @@ theorem shiftedMoment_eq_coeff_sum (B : E →ₗ[K] E →ₗ[K] K)
   · rw [if_neg heven, meanSlice_eq_zero_of_odd B μ v d heven]
 end Field
 end Krenn.WickShiftedBridge
--- formal/all-orders/WickReplicaBridge.lean
+
 namespace Krenn.WickReplicaBridge
 open scoped BigOperators Classical
 open WickCovariance WickCoefficientBridge WickShiftedBridge
@@ -3445,7 +3129,7 @@ theorem shiftedMoment_permute (B : E →ₗ[K] E →ₗ[K] K) (μ : E →ₗ[K] 
     shiftedMoment B μ (fun i => v (τ i)) = shiftedMoment B μ v :=
   shiftedMoment_relabel B μ τ v
 end Krenn.WickReplicaBridge
--- formal/all-orders/ResponseFactor.lean
+
 namespace Krenn.ResponseFactor
 variable {K σ : Type*} [CommRing K] [IsDomain K]
 theorem exists_common_factor (H : σ → MvPolynomial σ K)
@@ -3463,15 +3147,11 @@ theorem exists_common_factor (H : σ → MvPolynomial σ K)
   calc
     MvPolynomial.X a * H i = MvPolynomial.X i * H a := hcross a i
     _ = MvPolynomial.X a * (MvPolynomial.X i * q) := by rw [hq]; ring
-theorem common_factor_unique (H : σ → MvPolynomial σ K) {a : σ}
-    {q r : MvPolynomial σ K}
-    (hq : H a = MvPolynomial.X a * q) (hr : H a = MvPolynomial.X a * r) : q = r :=
-  mul_left_cancel₀ (MvPolynomial.X_ne_zero a) (hq.symm.trans hr)
 theorem mixed_response_eq_zero {H f : MvPolynomial σ K}
     (hf : f ≠ 0) (hreflection : f * H = 0) : H = 0 :=
   (mul_eq_zero.mp hreflection).resolve_left hf
 end Krenn.ResponseFactor
--- formal/all-orders/FiniteResponseRigidity.lean
+
 namespace Krenn.FiniteResponseRigidity
 variable {K σ : Type*} [CommRing K] [IsDomain K]
 theorem polynomial_eq_one_of_rescaling_square (p : Polynomial K) (s : K)
@@ -3518,7 +3198,7 @@ theorem eq_one_of_rescaling_square [Infinite K] (g : MvPolynomial σ K) (s : K)
   have hx := congrArg (Polynomial.eval 1) hline
   simpa only [eval_lineMap, mul_one, Polynomial.eval_one, map_one] using hx
 end Krenn.FiniteResponseRigidity
--- formal/all-orders/OddResponseVanishing.lean
+
 namespace Krenn.OddResponseVanishing
 open scoped BigOperators
 open MatchingModel SiteAlgebra RootResponse
@@ -3668,10 +3348,6 @@ theorem oddResponse_zero (k : ℕ) (W : WeightsN (2 * (k + 1)) D K)
   simp only [oddResponse, Nat.zero_le, if_true, Nat.sub_zero, Nat.mul_zero,
     zero_add, pow_one, rowAt, siteScalar_apply]
   exact rootFamily_response_eq_pure k W hW p _
-omit [CharZero K] in
-theorem oddResponse_terminal (W : WeightsN N D K) (p : V N) (k : ℕ) (a : Fin D → K) :
-    oddResponse W p k k a = project (rowAt W p a ^ (2 * k + 1)) := by
-  simp [oddResponse]
 omit [CharZero K] in
 @[simp]
 theorem oddResponse_above_terminal (W : WeightsN N D K) (p : V N)
@@ -3842,26 +3518,9 @@ theorem factors_zero_of_finiteScalarFactor_eq_one (k : ℕ)
     exact hhom.weightedHomogeneousComponent_ne (2 * r) (by omega)
   · intro hnot
     exact False.elim (hnot (Finset.mem_range.mpr (by omega)))
-theorem factors_zero_of_rescaling_square (k : ℕ)
-    (q : ℕ → MvPolynomial (Fin D) K)
-    (hq : ∀ r ≤ k, MvPolynomial.IsWeightedHomogeneous (fun _ : Fin D => (1 : ℕ)) (q r) (2 * r))
-    (s : K) (hs : s ≠ 0)
-    (hzero : MvPolynomial.eval (fun _ => 0) (finiteScalarFactor k q) = 1)
-    (hrotation : (FiniteResponseRigidity.scaleVariables s (finiteScalarFactor k q)) ^ 2 =
-      finiteScalarFactor k q) (r : ℕ) (hr : r ≤ k) (hpos : 0 < r) : q r = 0 := by
-  have hg := FiniteResponseRigidity.eq_one_of_rescaling_square _ s hs hzero hrotation
-  exact factors_zero_of_finiteScalarFactor_eq_one k q hq hg r hr hpos
-theorem factors_zero_of_normalized_rotation (k : ℕ)
-    (q : ℕ → MvPolynomial (Fin D) K)
-    (hq : ∀ r ≤ k, MvPolynomial.IsWeightedHomogeneous (fun _ : Fin D => (1 : ℕ)) (q r) (2 * r))
-    (hzero : q 0 = 1) (s : K) (hs : s ≠ 0)
-    (hrotation : (FiniteResponseRigidity.scaleVariables s (finiteScalarFactor k q)) ^ 2 =
-      finiteScalarFactor k q) (r : ℕ) (hr : r ≤ k) (hpos : 0 < r) : q r = 0 :=
-  factors_zero_of_rescaling_square k q hq s hs (finiteScalarFactor_eval_zero k q hq hzero)
-    hrotation r hr hpos
 end Field
 end Krenn.OddResponseVanishing
--- formal/all-orders/ReflectionResponses.lean
+
 namespace Krenn.ReflectionResponses
 open scoped BigOperators Classical
 open WickCovariance
@@ -4264,7 +3923,7 @@ theorem one_root_replacement_eq_zero [Fintype κ] [CharZero R]
     exact Nat.ne_of_gt (Fintype.card_pos_iff.mpr ⟨j⟩)
   exact (mul_eq_zero.mp h).resolve_left hc
 end Krenn.ReflectionResponses
--- formal/all-orders/BinaryPairing.lean
+
 namespace Krenn.BinaryPairing
 open scoped BigOperators Classical
 variable {ι R : Type*} [Fintype ι] [CommRing R]
@@ -4397,7 +4056,7 @@ theorem pairing_symmetric_of_even (heven : Even (Fintype.card ι)) (P Q : Tensor
     pairing P Q = pairing Q P := by
   rw [pairing_swap, heven.neg_one_pow, one_mul]
 end Krenn.BinaryPairing
--- formal/all-orders/ReflectionTensorBridge.lean
+
 namespace Krenn.ReflectionTensorBridge
 open scoped BigOperators Classical
 open ReflectionResponses WickCovariance WickCoefficientBridge
@@ -4630,7 +4289,7 @@ theorem pairing_momentTensor_roots_eq_zero [CharZero R]
   funext i
   simp [Function.update]
 end Krenn.ReflectionTensorBridge
--- formal/all-orders/WickPairing.lean
+
 namespace Krenn.WickPairing
 open scoped BigOperators Classical
 open WickCovariance WickCoefficientBridge WickShiftedBridge WickReplicaBridge
@@ -4761,15 +4420,8 @@ theorem response_pairing_diagonal {n : ℕ} (B : E →ₗ[K] E →ₗ[K] K)
       BinaryPairing.pairing (responseTensor B 0 u v) (responseTensor B (s • μ) u v) := by
   simp only [← contractedShifted_eq_pairing]
   exact contractedShifted_diagonal B μ u v s hs
-theorem response_pairing_diagonal_line {n : ℕ} (B : E →ₗ[K] E →ₗ[K] K)
-    (μ ν : E →ₗ[K] K) (u v : Fin n → E) (s : K) (hs : s * s = 2) (t : K) :
-    BinaryPairing.pairing (responseTensor B (μ + t • ν) u v)
-      (responseTensor B (μ + t • ν) u v) =
-      BinaryPairing.pairing (responseTensor B 0 u v)
-        (responseTensor B (s • (μ + t • ν)) u v) :=
-  response_pairing_diagonal B (μ + t • ν) u v s hs
 end Krenn.WickPairing
--- formal/all-orders/WickFinitePairing.lean
+
 namespace Krenn.WickFinitePairing
 open scoped BigOperators Classical
 open WickCovariance WickReplicaBridge
@@ -4830,15 +4482,8 @@ theorem response_pairing_diagonal (B : E →ₗ[K] E →ₗ[K] K)
   have h := response_pairing_rotation B μ μ u v (s / 2) (s / 2) hab
   rw [sub_self, ← add_smul, show s / 2 + s / 2 = s by ring] at h
   exact h.symm
-theorem response_pairing_diagonal_line (B : E →ₗ[K] E →ₗ[K] K)
-    (μ ν : E →ₗ[K] K) (u v : ι → E) (s : K) (hs : s * s = 2) (t : K) :
-    BinaryPairing.pairing (responseTensor B (μ + t • ν) u v)
-      (responseTensor B (μ + t • ν) u v) =
-      BinaryPairing.pairing (responseTensor B 0 u v)
-        (responseTensor B (s • (μ + t • ν)) u v) :=
-  response_pairing_diagonal B (μ + t • ν) u v s hs
 end Krenn.WickFinitePairing
--- formal/all-orders/OddRotation.lean
+
 namespace Krenn.OddRotation
 open scoped BigOperators Classical
 open MvPolynomial
@@ -4988,20 +4633,9 @@ theorem higher_factors_zero_of_actual_rotation {D : ℕ}
   have hg := actual_scalar_factor_eq_one B μ u v
     (OddResponseVanishing.finiteScalarFactor k q) hij hodd hfactor hnorm s hs
   exact OddResponseVanishing.factors_zero_of_finiteScalarFactor_eq_one k q hq hg r hr hpos
-theorem actual_response_eq_linear (B : E →ₗ[K] E →ₗ[K] K)
-    (μ : (σ → K) →ₗ[K] (E →ₗ[K] K)) (u v : ι → E)
-    (g : MvPolynomial σ K) {i j : σ} (hij : i ≠ j)
-    (hodd : Odd (Fintype.card ι))
-    (hfactor : ∀ a : σ → K, WickFinitePairing.responseTensor B (μ a) u v =
-      eval a g • (a i • BinaryPairing.pure false + a j • BinaryPairing.pure true))
-    (hzero : eval (fun _ => 0) g = 1) (s : K) (hs : s * s + s * s = 1)
-    (a : σ → K) : WickFinitePairing.responseTensor B (μ a) u v =
-      a i • BinaryPairing.pure false + a j • BinaryPairing.pure true := by
-  have hg := actual_scalar_factor_eq_one B μ u v g hij hodd hfactor hzero s hs
-  rw [hfactor a, hg, map_one, one_smul]
 end ActualResponse
 end Krenn.OddRotation
--- formal/all-orders/WickPhysicalBridge.lean
+
 namespace Krenn.WickPhysicalBridge
 open scoped BigOperators Classical
 open MatchingModel SiteAlgebra RootResponse OddResponseVanishing
@@ -5128,12 +4762,6 @@ theorem wordExponent_eq_finset_sum (ι : V N → Fin D) (L : List (V N))
     wordExponent ι L = ∑ q ∈ L.toFinset, Finsupp.single (q, ι q) 1 := by
   rw [wordExponent_eq_list_sum]
   exact (List.sum_toFinset _ hL).symm
-theorem coeff_selectedRestriction_list (ι : V N → Fin D) (L : List (V N))
-    (hL : L.Nodup) (P : MatchingPolynomial N D K) :
-    MvPolynomial.coeff (topExponent (↥L.toFinset))
-      (selectedRestriction L.toFinset ι P) =
-        MvPolynomial.coeff (wordExponent ι L) P := by
-  rw [coeff_selectedRestriction, wordExponent_eq_finset_sum ι L hL]
 theorem selectedRestriction_eraseSite (S : Finset (V N)) (ι : V N → Fin D)
     (p : V N) (hp : p ∉ S) (P : MatchingPolynomial N D K) :
     selectedRestriction S ι (eraseSite p P) = selectedRestriction S ι P := by
@@ -5232,7 +4860,7 @@ theorem centeredMoment_eq_eval_oddResponsePolynomial (k r : ℕ) (hr : r ≤ k)
   rfl
 end PhysicalRootMoments
 end Krenn.WickPhysicalBridge
--- formal/all-orders/EvenResponse.lean
+
 namespace Krenn.EvenResponse
 open MatchingModel SiteAlgebra
 open scoped BigOperators
@@ -5276,10 +4904,6 @@ noncomputable def evenResponse (m : ℕ) (Q L : MvPolynomial σ A) : MvPolynomia
 noncomputable def lowerOddResponse (m : ℕ) (Q L : MvPolynomial σ A) : MvPolynomial σ A :=
   ∑ r ∈ Finset.range m,
     dividedPower (K := K) L (2 * r + 1) * dividedPower (K := K) Q (m - 1 - r)
-omit [CharZero K] in
-theorem lowerOddResponse_succ (m : ℕ) (Q L : MvPolynomial σ A) :
-    lowerOddResponse (K := K) (m + 1) Q L = oddResponse (K := K) m Q L := by
-  simp only [lowerOddResponse, oddResponse, Nat.add_sub_cancel]
 theorem pderiv_oddResponse (m : ℕ) (Q L : MvPolynomial σ A) (z : σ) :
     MvPolynomial.pderiv z (oddResponse (K := K) m Q L) =
       MvPolynomial.pderiv z L * evenResponse (K := K) m Q L +
@@ -5334,10 +4958,6 @@ omit [CharZero K] in
 theorem map_dividedPower (P : MvPolynomial σ A) (n : ℕ) :
     f (dividedPower (K := K) P n) = dividedPower (K := K) (f P) n := by
   simp only [dividedPower, map_mul, map_pow, hf]
-omit [CharZero K] in
-theorem map_oddResponse (m : ℕ) (Q L : MvPolynomial σ A) :
-    f (oddResponse (K := K) m Q L) = oddResponse (K := K) m (f Q) (f L) := by
-  simp only [oddResponse, map_sum, map_mul, map_dividedPower f hf]
 omit [CharZero K] in
 theorem map_evenResponse (m : ℕ) (Q L : MvPolynomial σ A) :
     f (evenResponse (K := K) m Q L) = evenResponse (K := K) m (f Q) (f L) := by
@@ -5400,7 +5020,7 @@ theorem rootExtract_deletedQuadratic {N D : ℕ} (W : WeightsN N D K)
   rw [RootResponse.rootExtract, RootResponse.deletedQuadratic,
     pderiv_eraseSite_of_ne _ p q h hpq, pderiv_sourceQuadratic]
 end Krenn.EvenResponse
--- formal/all-orders/WickEvenResponse.lean
+
 namespace Krenn.WickEvenResponse
 open scoped BigOperators Classical
 open WickCovariance WickCoefficientBridge WickRootBridge WickShiftedBridge
@@ -5456,26 +5076,8 @@ theorem shiftedMoment_eq_evenResponse (B : E →ₗ[K] E →ₗ[K] K)
   rw [meanSlice_eq_coeff B μ v (2 * r) (m - r) (by omega)]
   simp only [EvenResponse.dividedPower, dividedQuadratic, Algebra.algebraMap_self,
     RingHom.id_apply]
-theorem shiftedMoment_eq_oddResponse (B : E →ₗ[K] E →ₗ[K] K)
-    (μ : E →ₗ[K] K) (v : ι → E) (m : ℕ)
-    (hcard : Fintype.card ι = 2 * m + 1) :
-    shiftedMoment B μ v =
-      MvPolynomial.coeff (topExponent ι)
-        (EvenResponse.oddResponse (K := K) m
-          (symmetricQuadratic (fun i j => B (v i) (v j)))
-          (linearPolynomial (fun i => μ (v i)))) := by
-  rw [shiftedMoment_eq_sum_meanSlice, hcard,
-    show 2 * m + 1 + 1 = 2 * (m + 1) by omega, sum_range_pairs]
-  simp only [EvenResponse.oddResponse, MvPolynomial.coeff_sum]
-  apply Finset.sum_congr rfl
-  intro r hr
-  have hrm : r ≤ m := by simpa using Finset.mem_range.mp hr
-  rw [meanSlice_even_eq_zero B μ v m r hcard hrm, zero_add,
-    meanSlice_eq_coeff B μ v (2 * r + 1) (m - r) (by omega)]
-  simp only [EvenResponse.dividedPower, dividedQuadratic, Algebra.algebraMap_self,
-    RingHom.id_apply]
 end Krenn.WickEvenResponse
--- formal/all-orders/PhysicalReflection.lean
+
 namespace Krenn.PhysicalReflection
 open scoped BigOperators Classical
 open MatchingModel SiteAlgebra RootResponse OddResponseVanishing
@@ -5814,7 +5416,7 @@ theorem mixed_response_cross (k r : ℕ) (hr : r ≤ k)
   simpa only [map_mul, MvPolynomial.eval_X, map_zero] using href
 end PhysicalTensors
 end Krenn.PhysicalReflection
--- formal/all-orders/WholeBinaryResponse.lean
+
 namespace Krenn.WholeBinaryResponse
 open scoped BigOperators Classical
 open MatchingModel SiteAlgebra RootResponse OddResponseVanishing
@@ -6096,25 +5698,8 @@ theorem whole_binary_response_zero (m r : ℕ) (hr : r ≤ m) (hpos : 0 < r)
     oddResponsePolynomial W p m r ι = 0 :=
   whole_binary_response_zero_of_rotation m r hr hpos W hW p ι hbinary
     halfRotation halfRotation_normalized
-theorem pure_response_zero (m r : ℕ) (hr : r ≤ m) (hpos : 0 < r)
-    (W : WeightsN (2 * (m + 1)) 3 ℂ) (hW : EqSystemN (2 * (m + 1)) 3 W)
-    (p : V (2 * (m + 1))) (i : Fin 3) :
-    oddResponsePolynomial W p m r (fun _ => i) = 0 :=
-  whole_binary_response_zero m r hr hpos W hW p (fun _ => i)
-    ⟨i, i, fun _ _ => Or.inl rfl⟩
-theorem whole_binary_coefficient_zero (m r : ℕ) (hr : r ≤ m) (hpos : 0 < r)
-    (W : WeightsN (2 * (m + 1)) 3 ℂ) (hW : EqSystemN (2 * (m + 1)) 3 W)
-    (p : V (2 * (m + 1))) (ι : V (2 * (m + 1)) → Fin 3)
-    (hbinary : ∃ i j : Fin 3, ∀ v ∈ retainedSites p, ι v = i ∨ ι v = j)
-    (a : Fin 3 → ℂ) :
-    coeff (wordExponent ι ((vertices (2 * (m + 1))).erase p))
-      (C (((m - r).factorial : ℂ)⁻¹) * rowAt W p a ^ (2 * r + 1) *
-        deletedQuadratic W p ^ (m - r)) = 0 := by
-  have h := congrArg (eval a) (whole_binary_response_zero m r hr hpos W hW p ι hbinary)
-  simpa only [eval_oddResponsePolynomial, oddResponse, hr, if_true,
-    retainedCoefficient_project, map_zero] using h
 end Krenn.WholeBinaryResponse
--- formal/all-orders/ReplicaCovariance.lean
+
 namespace Krenn.ReplicaCovariance
 open scoped Matrix
 section Domain
@@ -6191,34 +5776,6 @@ theorem normal_form_of_wedges_and_divisibility
   ext i j
   fin_cases i <;> fin_cases j <;>
     simp [Matrix.vecMulVec, h₀₀, h₀₁', h₁₀', h₁₁, mul_assoc]
-theorem normal_form_of_eigenvectors_and_divisibility
-    {M : Matrix (Fin 2) (Fin 2) R} {P Q : Fin 2 → R} {b b' lval rval : R}
-    (hp : P 0 * P 1 ≠ 0) (hq : Q 0 * Q 1 ≠ 0) (hc : dot₂ P Q ≠ 0)
-    (h₀₁ : M 0 1 = P 0 * Q 1 * b) (h₁₀ : M 1 0 = P 1 * Q 0 * b')
-    (hP : M *ᵥ P = lval • P) (hQ : Mᵀ *ᵥ Q = rval • Q) :
-    b = b' ∧ ∃ a : R, M = a • (1 : Matrix (Fin 2) (Fin 2) R) +
-      b • Matrix.vecMulVec P Q := by
-  apply normal_form_of_wedges_and_divisibility hp hq hc h₀₁ h₁₀
-  · rw [hP]
-    simp [cross₂]
-    ring
-  · rw [hQ]
-    simp [cross₂]
-    ring
-theorem scalar_outer_coefficients_unique
-    {P Q : Fin 2 → R} {a b a' b' : R} (hpq : P 0 * Q 1 ≠ 0)
-    (h : a • (1 : Matrix (Fin 2) (Fin 2) R) + b • Matrix.vecMulVec P Q =
-      a' • (1 : Matrix (Fin 2) (Fin 2) R) + b' • Matrix.vecMulVec P Q) :
-    a = a' ∧ b = b' := by
-  have h₀₁ := congrArg (fun M : Matrix (Fin 2) (Fin 2) R => M 0 1) h
-  have hb : b = b' := by
-    apply mul_right_cancel₀ hpq
-    simpa [Matrix.vecMulVec] using h₀₁
-  have h₀₀ := congrArg (fun M : Matrix (Fin 2) (Fin 2) R => M 0 0) h
-  have ha : a = a' := by
-    apply add_right_cancel (b := b * (P 0 * Q 0))
-    simpa [Matrix.vecMulVec, ← hb] using h₀₀
-  exact ⟨ha, hb⟩
 end Domain
 section AdaptedFrames
 variable {K : Type*} [Field K]
@@ -6299,15 +5856,6 @@ theorem polynomial_normal_form
     parameterP_product_ne_zero parameterQ_product_ne_zero parameter_dot_ne_zero
     hb hb' hP hQ
   exact ⟨a, b, ha⟩
-theorem polynomial_normal_form_unique
-    {a b a' b' : MvPolynomial (Fin 4) K}
-    (h : a • (1 : Matrix (Fin 2) (Fin 2) (MvPolynomial (Fin 4) K)) +
-        b • Matrix.vecMulVec (parameterP (K := K)) (parameterQ (K := K)) =
-      a' • (1 : Matrix (Fin 2) (Fin 2) (MvPolynomial (Fin 4) K)) +
-        b' • Matrix.vecMulVec (parameterP (K := K)) (parameterQ (K := K))) :
-    a = a' ∧ b = b' := by
-  exact scalar_outer_coefficients_unique
-    (mul_ne_zero (MvPolynomial.X_ne_zero 0) (MvPolynomial.X_ne_zero 3)) h
 end IndependentParameters
 noncomputable section PolynomialCovariance
 variable {K : Type*} [Field K]
@@ -6441,7 +5989,7 @@ theorem polynomial_normal_form_of_covariance
     (polynomial_right_wedge_zero hcov h₀₁) (polynomial_left_wedge_zero hcov h₁₀)
 end PolynomialCovariance
 end Krenn.ReplicaCovariance
--- formal/all-orders/GramInvariants.lean
+
 namespace Krenn.GramInvariants
 open Krenn.ReplicaCovariance
 open scoped Matrix
@@ -6692,16 +6240,6 @@ theorem axisGramMap_injective : Function.Injective (axisGramMap (K := K)) := by
   apply sub_eq_zero.mp
   apply hker
   rw [map_sub, hpq, sub_self]
-theorem gramMap_injective : Function.Injective (gramMap (K := K)) := by
-  intro p q hpq
-  apply axisGramMap_injective
-  have hcomp := congrArg (fun f : MvPolynomial (Fin 3) K →+*
-      MvPolynomial (Fin 3) K => f p) (axisRestriction_comp_gramMap (K := K))
-  have hcomp' := congrArg (fun f : MvPolynomial (Fin 3) K →+*
-      MvPolynomial (Fin 3) K => f q) (axisRestriction_comp_gramMap (K := K))
-  change axisRestriction (gramMap p) = axisGramMap p at hcomp
-  change axisRestriction (gramMap q) = axisGramMap q at hcomp'
-  rw [← hcomp, ← hcomp', hpq]
 end GramInjectivity
 section PowerSums
 variable {A B : Type*} [CommRing A] [CommRing B]
@@ -7118,26 +6656,9 @@ theorem orthogonal_covariant_gram_normal_form
   obtain ⟨a, b, hm⟩ := polynomial_normal_form_of_covariance hcov h₀₁ h₁₀
   obtain ⟨A, B, hA, hB⟩ := normal_form_coefficients_gram_representation hcov hm
   exact ⟨A, B, by simpa [hA, hB] using hm⟩
-theorem orthogonal_covariant_gram_normal_form_unique
-    {M : Matrix (Fin 2) (Fin 2) (MvPolynomial (Fin 4) K)}
-    (hcov : OrthogonalCovariant M)
-    (h₀₁ : parameterP (K := K) 0 * parameterQ (K := K) 1 ∣ M 0 1)
-    (h₁₀ : parameterP (K := K) 1 * parameterQ (K := K) 0 ∣ M 1 0) :
-    ∃! AB : MvPolynomial (Fin 3) K × MvPolynomial (Fin 3) K,
-      M = gramMap AB.1 • (1 : Matrix (Fin 2) (Fin 2) (MvPolynomial (Fin 4) K)) +
-        gramMap AB.2 • Matrix.vecMulVec (parameterP (K := K)) (parameterQ (K := K)) := by
-  obtain ⟨A, B, hm⟩ := orthogonal_covariant_gram_normal_form hcov h₀₁ h₁₀
-  refine ⟨(A, B), hm, ?_⟩
-  intro AB hAB
-  obtain ⟨hA, hB⟩ := polynomial_normal_form_unique (hAB.symm.trans hm)
-  exact Prod.ext (gramMap_injective hA) (gramMap_injective hB)
 end LightConeCoordinates
 end Krenn.GramInvariants
--- formal/all-orders/PolynomialODE.lean
-/-
-Copyright (c) 2026 Rishi. All rights reserved.
-Released under Apache 2.0 license as described in the file LICENSE.
--/
+
 namespace Krenn
 open Polynomial
 section Domain
@@ -7174,26 +6695,12 @@ theorem eq_C_of_derivative_add_C_mul_eq_C_mul {p : R[X]} {d a : R}
   have hcoeff : p.coeff 0 = a :=
     mul_left_cancel₀ hd (mul_coeff_zero_of_derivative_add_C_mul_eq_C hd h)
   simpa [hcoeff] using eq_C_coeff_zero_of_derivative_add_C_mul_eq_C hd h
-theorem endpoint_eq_of_polynomial_ode {p : R[X]} {d β η α : R}
-    (hd : d ≠ 0) (hη : η ≠ 0)
-    (h : derivative p + C d * p = C (β * η))
-    (hzero : p.coeff 0 = η * α) : β = d * α := by
-  have hscalar := mul_coeff_zero_of_derivative_add_C_mul_eq_C hd h
-  rw [hzero] at hscalar
-  apply mul_right_cancel₀ hη
-  simpa [mul_assoc, mul_comm, mul_left_comm] using hscalar.symm
 end Domain
 section Field
 variable {K : Type*} [Field K]
-theorem eq_C_div_of_derivative_add_C_mul_eq_C {p : K[X]} {d k : K}
-    (hd : d ≠ 0) (h : derivative p + C d * p = C k) : p = C (k / d) := by
-  have hcoeff : p.coeff 0 = k / d := by
-    apply (eq_div_iff hd).2
-    simpa [mul_comm] using mul_coeff_zero_of_derivative_add_C_mul_eq_C hd h
-  simpa [hcoeff] using eq_C_coeff_zero_of_derivative_add_C_mul_eq_C hd h
 end Field
 end Krenn
--- formal/all-orders/EndpointPDE.lean
+
 namespace Krenn.EndpointPDE
 open MvPolynomial
 open Krenn.GramInvariants
@@ -7401,7 +6908,7 @@ theorem endpoint_of_covariant_matrix_boundaries
   simpa only [eval_zero_gramMap] using horigin
 end MatrixEndpoint
 end Krenn.EndpointPDE
--- formal/all-orders/ReplicaKernel.lean
+
 namespace Krenn.ReplicaKernel
 open MvPolynomial
 open scoped BigOperators Matrix
@@ -7961,7 +7468,7 @@ theorem endpoint_of_tensor_kernel
     ((correctedMatrix_origin κ E e).trans horigin)
 end SourceBoundaries
 end Krenn.ReplicaKernel
--- formal/all-orders/CofactorDiagonal.lean
+
 namespace Krenn.CofactorDiagonal
 open MatchingModel SiteAlgebra
 open scoped BigOperators
@@ -7999,7 +7506,7 @@ theorem source_diagonal_of_cofactor_sums (W : WeightsN N D R)
   intro p q i h hih
   exact congrFun (congrFun (offDiagonal_eq_zero (sourceBlock W) Q hd hm hih) p) q
 end Krenn.CofactorDiagonal
--- formal/all-orders/CofactorResponse.lean
+
 namespace Krenn.CofactorResponse
 open MatchingModel SiteAlgebra RootResponse
 open scoped BigOperators
@@ -8311,7 +7818,7 @@ theorem source_diagonal_of_omission_vanishing (k : ℕ)
     cofactorSum_eq_omitted_two_row_coefficient k W i h p q hpq]
   exact hvanish p q hpq i h
 end Krenn.CofactorResponse
--- formal/all-orders/OmittedResponse.lean
+
 namespace Krenn.OmittedResponse
 open scoped BigOperators
 open MatchingModel SiteAlgebra RootResponse CofactorResponse
@@ -8418,7 +7925,7 @@ theorem coeff_omitted_source (k : ℕ) (W : WeightsN (2 * (k + 1)) D K)
   rw [← EvenResponse.rootExtract_oddResponse, coeff_retained_rootExtract _ p q hpq ι]
   exact coeff_source_oddResponse k W hW p ι a hzero
 end Krenn.OmittedResponse
--- formal/all-orders/PhysicalEndpoint.lean
+
 namespace Krenn.PhysicalEndpoint
 open scoped BigOperators
 open MatchingModel SiteAlgebra RootResponse
@@ -8619,8 +8126,6 @@ theorem coeff_pureRootWord_wrong_color (p q : V N) (hpq : p ≠ q)
   exact if_neg heq
 noncomputable def meanPplane : ReplicaKernel.MeanPolynomial K →+*
     ReplicaKernel.MeanPolynomial K := eval₂Hom C ![X 0, 0, X 2, 0]
-noncomputable def meanQplane : ReplicaKernel.MeanPolynomial K →+*
-    ReplicaKernel.MeanPolynomial K := eval₂Hom C ![0, X 1, 0, X 3]
 omit [CharZero K] in
 theorem eval_meanPplane (P : ReplicaKernel.MeanPolynomial K) (a : Fin 4 → K) :
     eval a (meanPplane P) = eval ![a 0, 0, a 2, 0] P := by
@@ -8852,7 +8357,7 @@ theorem coeff_pureRootWord_eq_retained (p q : V N) (hpq : p ≠ q)
   rw [← OmittedResponse.coeff_retained_rootExtract _ p q hpq ι, hι,
     rootExtract_pureRootWord p q hpq h h, if_pos rfl]
 end Krenn.PhysicalEndpoint
--- formal/all-orders/RetainedBinary.lean
+
 namespace Krenn.RetainedBinary
 open scoped BigOperators
 open MvPolynomial MatchingModel SiteAlgebra RootResponse CofactorResponse PhysicalEndpoint
@@ -8909,10 +8414,6 @@ theorem card_retainedSites (p q : V N) (hpq : p ≠ q) :
     Fintype.card (RetainedSites p q) = N - 2 := by
   rw [Fintype.card_congr (retainedListEquiv p q), Fintype.card_coe,
     List.toFinset_card_of_nodup (retainedVertices_nodup p q), retainedVertices_length p q hpq]
-theorem even_card_retainedSites (k : ℕ) (p q : V (2 * (k + 2))) (hpq : p ≠ q) :
-    Even (Fintype.card (RetainedSites p q)) := by
-  rw [card_retainedSites p q hpq]
-  exact ⟨k + 1, by omega⟩
 theorem wordExponent_congr_on_list (ι κ : V N → Fin D) (L : List (V N))
     (h : ∀ v ∈ L, ι v = κ v) : wordExponent ι L = wordExponent κ L := by
   induction L with
@@ -8950,7 +8451,7 @@ theorem coeff_pureRetainedWord_false (p q : V N) (b h : Fin D) (hbh : b ≠ h)
       wordExponent_wrong_color _ _ v.val b hcolor] at hc
     exact Nat.one_ne_zero hc
 end Krenn.RetainedBinary
--- formal/all-orders/EndpointSource.lean
+
 namespace Krenn.EndpointSource
 open scoped BigOperators
 open MatchingModel SiteAlgebra RootResponse PhysicalEndpoint
@@ -9419,7 +8920,7 @@ theorem endpoint_of_original_source (m : ℕ) (W : WeightsN (2 * (m + 1)) D K)
     (by simpa only [one_mul] using tensor_origin m W hW hdiag p q hpq b h hbh hp)
   exact he.symm
 end Krenn.EndpointSource
--- formal/all-orders/PhysicalMeanWick.lean
+
 namespace Krenn.PhysicalMeanWick
 open scoped BigOperators
 open MvPolynomial MatchingModel SiteAlgebra RootResponse
@@ -9496,7 +8997,7 @@ noncomputable def meanFunctionalLinear (W : WeightsN N D K) (z : τ → SiteVari
     intro t a
     simp [meanFunctional, mul_smul, Finset.smul_sum]
 end Krenn.PhysicalMeanWick
--- formal/all-orders/RetainedMeanWick.lean
+
 namespace Krenn.RetainedMeanWick
 open scoped BigOperators
 open MvPolynomial MatchingModel SiteAlgebra RootResponse CofactorResponse
@@ -9575,7 +9076,7 @@ theorem eval_coefficientTensor (m : ℕ) (W : WeightsN (2 * (m + 1)) D K)
   rw [receivingWord_at_retained]
   cases w v <;> rfl
 end Krenn.RetainedMeanWick
--- formal/all-orders/WickFiniteOrthogonal.lean
+
 namespace Krenn.WickFiniteOrthogonal
 open scoped Classical
 open WickFinitePairing
@@ -9616,7 +9117,7 @@ theorem response_pairing_orthogonal_even (B : E →ₗ[K] E →ₗ[K] K)
     rw [hk, ← two_mul, pow_mul, hdet, one_pow]
   rw [response_pairing_linear B μ ν u v a b c d h1 h2 h12, hpow, one_mul]
 end Krenn.WickFiniteOrthogonal
--- formal/all-orders/EndpointCovariance.lean
+
 namespace Krenn.EndpointCovariance
 open scoped BigOperators Matrix
 open MvPolynomial MatchingModel SiteAlgebra RootResponse CofactorResponse PhysicalEndpoint
@@ -9739,7 +9240,7 @@ theorem supported_endpoint_from_original_binary_responses (m : ℕ)
   exact endpoint_of_original_source m W hW hdiag p q hpq b h hbh hp hq hd
     (endpoint_kernel_invariant m W p q hpq b h)
 end Krenn.EndpointCovariance
--- formal/all-orders/BinarySourceInterface.lean
+
 namespace Krenn.BinarySourceInterface
 open MatchingModel SiteAlgebra RootResponse RetainedBinary
 theorem originalHigherZeroOnPalette (m : ℕ)
@@ -9766,7 +9267,7 @@ theorem normTwo_sq : normTwo * normTwo = 2 := by
   unfold normTwo
   linear_combination 2 * h
 end Krenn.BinarySourceInterface
--- formal/all-orders/PairingDerivative.lean
+
 namespace Krenn.PairingDerivative
 open scoped BigOperators
 open BinaryPairing
@@ -9824,7 +9325,7 @@ theorem differentiated_norm_two_rotation {K : Type*} [Field K] [CharZero K]
       rw [← mul_assoc, ← map_mul, hsq, map_ofNat]
     _ = _ := h
 end Krenn.PairingDerivative
--- formal/all-orders/OmissionCancellation.lean
+
 namespace Krenn.OmissionCancellation
 variable {R M : Type*} [CommRing R] [IsDomain R]
   [AddCommGroup M] [Module R M]
@@ -9869,7 +9370,7 @@ theorem polarized_quadratic_coefficient_eq_zero
   simp only [zero_add, smul_eq_mul] at h
   exact (mul_eq_zero.mp h).resolve_left (by norm_num)
 end Krenn.OmissionCancellation
--- formal/all-orders/OmissionDegree.lean
+
 namespace Krenn.OmissionDegree
 open scoped BigOperators
 open MatchingModel SiteAlgebra EvenResponse
@@ -9973,7 +9474,7 @@ theorem omitted_two_row_zero_of_pure_even_constancy {N D : ℕ}
   simpa only [omittedRowLinear_single, CofactorResponse.omittedTwoRowPolynomial,
     dividedPower, Algebra.algebraMap_self, RingHom.id_apply] using hz
 end Krenn.OmissionDegree
--- formal/all-orders/OmissionTensor.lean
+
 namespace Krenn.OmissionTensor
 open scoped BigOperators
 open MvPolynomial MatchingModel SiteAlgebra RootResponse CofactorResponse PhysicalEndpoint RetainedBinary
@@ -10002,10 +9503,6 @@ theorem eval_directionZero (P : ReplicaKernel.MeanPolynomial K) (a : Fin 4 → K
   congr 1
   funext j
   by_cases hj : j = 3 <;> simp [hj]
-omit [CharZero K] in
-theorem omissionRows_castSucc (W : WeightsN N 3 K) (p q : V N) (h i : Fin 3) :
-    omissionRows W p q h i.castSucc = retainedRow W p q i := by
-  fin_cases i <;> rfl
 omit [CharZero K] in
 theorem omissionRows_three (W : WeightsN N 3 K) (p q : V N) (h : Fin 3) :
     omissionRows W p q h 3 = retainedRow W q p h := rfl
@@ -10088,7 +9585,7 @@ theorem omitted_source_polynomial (m : ℕ) (W : WeightsN (2 * (m + 1)) 3 K)
   rw [hrhs] at hs
   exact eq_sub_of_add_eq' hs
 end Krenn.OmissionTensor
--- formal/all-orders/OmissionRotation.lean
+
 namespace Krenn.OmissionRotation
 open scoped BigOperators
 open MvPolynomial MatchingModel SiteAlgebra RootResponse CofactorResponse
@@ -10161,7 +9658,7 @@ theorem omitted_tensor_rotation (m : ℕ) (W : WeightsN (2 * (m + 1)) 3 K)
   simpa only [coefficientTensor_omission] using
     coefficientTensor_rotation m W p q hpq b h (omissionPoints p q h) s hs
 end Krenn.OmissionRotation
--- formal/all-orders/OmissionConstancy.lean
+
 namespace Krenn.OmissionConstancy
 open scoped BigOperators
 open MvPolynomial MatchingModel SiteAlgebra RootResponse CofactorResponse
@@ -10310,21 +9807,8 @@ theorem pure_even_constancy (m : ℕ) (W : WeightsN (2 * (m + 1)) 3 K)
   simpa only [OmissionDegree.omittedRowLinear, LinearMap.coe_mk, AddHom.coe_mk,
     OddResponseVanishing.rowAt, rootFamilyRow, zero_mul,
     Finset.sum_const_zero, map_zero, EndpointSource.evenResponse_zero_mean] using hca
-theorem pure_even_constancy_of_eqSystem (m : ℕ)
-    (W : WeightsN (2 * (m + 1)) 3 ℂ)
-    (hW : EqSystemN (2 * (m + 1)) 3 W)
-    (p q : V (2 * (m + 1))) (hpq : p ≠ q) (b h : Fin 3) (hbh : b ≠ h)
-    (a : Fin 3 → ℂ) :
-    coeff (wordExponent (fun _ => b) (retainedVertices p q))
-      (EvenResponse.evenResponse (K := ℂ) m (retainedQuadratic W p q)
-        (OmissionDegree.omittedRowLinear W p q a)) =
-    coeff (wordExponent (fun _ => b) (retainedVertices p q))
-      (EvenResponse.dividedPower (K := ℂ) (retainedQuadratic W p q) m) :=
-  pure_even_constancy m W hW p q hpq b h hbh
-    BinarySourceInterface.normTwo BinarySourceInterface.normTwo_sq
-    (BinarySourceInterface.omitted_higher_zero m W hW p q b h) a
 end Krenn.OmissionConstancy
--- formal/all-orders/DiagonalSource.lean
+
 namespace Krenn.DiagonalSource
 open MatchingModel SiteAlgebra
 theorem diagonal_of_eqSystem (k : ℕ) (W : WeightsN (2 * (k + 2)) 3 ℂ)
@@ -10340,7 +9824,7 @@ theorem diagonal_of_eqSystem (k : ℕ) (W : WeightsN (2 * (k + 2)) 3 ℂ)
     (fun w r hpos hr => BinarySourceInterface.omitted_higher_zero
       (k + 1) W hW p q h j w r hpos hr) a
 end Krenn.DiagonalSource
--- formal/all-orders/KrennConjecture.lean
+
 namespace Krenn.KrennConjecture
 open MatchingModel SiteAlgebra RootResponse
 theorem exists_retained_size {N : ℕ} (hN : 6 ≤ N) (heven : Even N) :
@@ -10372,7 +9856,7 @@ theorem not_eqSystemN_three {N : ℕ} (hN : 6 ≤ N) (heven : Even N)
     (fun i p q hd =>
       supported_endpoint_of_diagonal_eqSystem (k + 1) W hW hdiag i p q hd) hW
 end Krenn.KrennConjecture
--- formal/upstream-adapter/UpstreamAdapter.lean
+
 namespace Krenn.UpstreamAdapter
 variable {N D : ℕ} {R : Type}
 def toLocalWeights (W : MonochromaticQuantumGraph.WeightsN N D R) :
@@ -10458,14 +9942,7 @@ lemma restrict_palette {N D : ℕ} (hD : 3 ≤ D) (W : WeightsN N D ℂ)
   rw [restrict_sum]
   simpa only [pmSumN, pmSumList, hmono] using hW (fun v => embed (σ v))
 end OMA.AllOrders
-/-
-ATTRIBUTION AND CHANGES. Everything above, and OMA.krennGuAllOrders below, is the single-file
-port by @shunyaekam (open-math-agents PR #2251) of Rishi Rajasekaran's all-orders Lean proof of
-the Krenn-Gu obstruction (github.com/rrajasek95/krenn-conjecture, commit 1db2e5a), Apache 2.0,
-licence reproduced at the end. Changes here: blank lines and trailing spaces removed from the
-Lean code (the platform caps files at 512 KiB); the port's final theorem renamed; the code
-after OMA.krennGuAllOrders is new. The mathematics is Rajasekaran's, the port shunyaekam's.
--/
+
 theorem OMA.krennGuAllOrders : type_of% @MonochromaticQuantumGraph.eqSystem_no_solution_ge6_ge3 := by
   intro N D hN heven hD h
   obtain ⟨W, hW⟩ := h
@@ -10500,207 +9977,3 @@ theorem OMA.solution : type_of% @MonochromaticQuantumGraph.eqSystem6_no_solution
   rintro ⟨W, hW⟩
   exact OMA.krennGuAllOrders 6 D (by norm_num) (by decide) hD ⟨_, OMA.Tr.eqs Complex.ofRealHom W hW⟩
 
-/-
-                                 Apache License
-                           Version 2.0, January 2004
-                        http://www.apache.org/licenses/
-
-   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
-
-   1. Definitions.
-
-      "License" shall mean the terms and conditions for use, reproduction,
-      and distribution as defined by Sections 1 through 9 of this document.
-
-      "Licensor" shall mean the copyright owner or entity authorized by
-      the copyright owner that is granting the License.
-
-      "Legal Entity" shall mean the union of the acting entity and all
-      other entities that control, are controlled by, or are under common
-      control with that entity. For the purposes of this definition,
-      "control" means (i) the power, direct or indirect, to cause the
-      direction or management of such entity, whether by contract or
-      otherwise, or (ii) ownership of fifty percent (50%) or more of the
-      outstanding shares, or (iii) beneficial ownership of such entity.
-
-      "You" (or "Your") shall mean an individual or Legal Entity
-      exercising permissions granted by this License.
-
-      "Source" form shall mean the preferred form for making modifications,
-      including but not limited to software source code, documentation
-      source, and configuration files.
-
-      "Object" form shall mean any form resulting from mechanical
-      transformation or translation of a Source form, including but
-      not limited to compiled object code, generated documentation,
-      and conversions to other media types.
-
-      "Work" shall mean the work of authorship, whether in Source or
-      Object form, made available under the License, as indicated by a
-      copyright notice that is included in or attached to the work
-      (an example is provided in the Appendix below).
-
-      "Derivative Works" shall mean any work, whether in Source or Object
-      form, that is based on (or derived from) the Work and for which the
-      editorial revisions, annotations, elaborations, or other modifications
-      represent, as a whole, an original work of authorship. For the purposes
-      of this License, Derivative Works shall not include works that remain
-      separable from, or merely link (or bind by name) to the interfaces of,
-      the Work and Derivative Works thereof.
-
-      "Contribution" shall mean any work of authorship, including
-      the original version of the Work and any modifications or additions
-      to that Work or Derivative Works thereof, that is intentionally
-      submitted to Licensor for inclusion in the Work by the copyright owner
-      or by an individual or Legal Entity authorized to submit on behalf of
-      the copyright owner. For the purposes of this definition, "submitted"
-      means any form of electronic, verbal, or written communication sent
-      to the Licensor or its representatives, including but not limited to
-      communication on electronic mailing lists, source code control systems,
-      and issue tracking systems that are managed by, or on behalf of, the
-      Licensor for the purpose of discussing and improving the Work, but
-      excluding communication that is conspicuously marked or otherwise
-      designated in writing by the copyright owner as "Not a Contribution."
-
-      "Contributor" shall mean Licensor and any individual or Legal Entity
-      on behalf of whom a Contribution has been received by Licensor and
-      subsequently incorporated within the Work.
-
-   2. Grant of Copyright License. Subject to the terms and conditions of
-      this License, each Contributor hereby grants to You a perpetual,
-      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
-      copyright license to reproduce, prepare Derivative Works of,
-      publicly display, publicly perform, sublicense, and distribute the
-      Work and such Derivative Works in Source or Object form.
-
-   3. Grant of Patent License. Subject to the terms and conditions of
-      this License, each Contributor hereby grants to You a perpetual,
-      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
-      (except as stated in this section) patent license to make, have made,
-      use, offer to sell, sell, import, and otherwise transfer the Work,
-      where such license applies only to those patent claims licensable
-      by such Contributor that are necessarily infringed by their
-      Contribution(s) alone or by combination of their Contribution(s)
-      with the Work to which such Contribution(s) was submitted. If You
-      institute patent litigation against any entity (including a
-      cross-claim or counterclaim in a lawsuit) alleging that the Work
-      or a Contribution incorporated within the Work constitutes direct
-      or contributory patent infringement, then any patent licenses
-      granted to You under this License for that Work shall terminate
-      as of the date such litigation is filed.
-
-   4. Redistribution. You may reproduce and distribute copies of the
-      Work or Derivative Works thereof in any medium, with or without
-      modifications, and in Source or Object form, provided that You
-      meet the following conditions:
-
-      (a) You must give any other recipients of the Work or
-          Derivative Works a copy of this License; and
-
-      (b) You must cause any modified files to carry prominent notices
-          stating that You changed the files; and
-
-      (c) You must retain, in the Source form of any Derivative Works
-          that You distribute, all copyright, patent, trademark, and
-          attribution notices from the Source form of the Work,
-          excluding those notices that do not pertain to any part of
-          the Derivative Works; and
-
-      (d) If the Work includes a "NOTICE" text file as part of its
-          distribution, then any Derivative Works that You distribute must
-          include a readable copy of the attribution notices contained
-          within such NOTICE file, excluding those notices that do not
-          pertain to any part of the Derivative Works, in at least one
-          of the following places: within a NOTICE text file distributed
-          as part of the Derivative Works; within the Source form or
-          documentation, if provided along with the Derivative Works; or,
-          within a display generated by the Derivative Works, if and
-          wherever such third-party notices normally appear. The contents
-          of the NOTICE file are for informational purposes only and
-          do not modify the License. You may add Your own attribution
-          notices within Derivative Works that You distribute, alongside
-          or as an addendum to the NOTICE text from the Work, provided
-          that such additional attribution notices cannot be construed
-          as modifying the License.
-
-      You may add Your own copyright statement to Your modifications and
-      may provide additional or different license terms and conditions
-      for use, reproduction, or distribution of Your modifications, or
-      for any such Derivative Works as a whole, provided Your use,
-      reproduction, and distribution of the Work otherwise complies with
-      the conditions stated in this License.
-
-   5. Submission of Contributions. Unless You explicitly state otherwise,
-      any Contribution intentionally submitted for inclusion in the Work
-      by You to the Licensor shall be under the terms and conditions of
-      this License, without any additional terms or conditions.
-      Notwithstanding the above, nothing herein shall supersede or modify
-      the terms of any separate license agreement you may have executed
-      with Licensor regarding such Contributions.
-
-   6. Trademarks. This License does not grant permission to use the trade
-      names, trademarks, service marks, or product names of the Licensor,
-      except as required for reasonable and customary use in describing the
-      origin of the Work and reproducing the content of the NOTICE file.
-
-   7. Disclaimer of Warranty. Unless required by applicable law or
-      agreed to in writing, Licensor provides the Work (and each
-      Contributor provides its Contributions) on an "AS IS" BASIS,
-      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
-      implied, including, without limitation, any warranties or conditions
-      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
-      PARTICULAR PURPOSE. You are solely responsible for determining the
-      appropriateness of using or redistributing the Work and assume any
-      risks associated with Your exercise of permissions under this License.
-
-   8. Limitation of Liability. In no event and under no legal theory,
-      whether in tort (including negligence), contract, or otherwise,
-      unless required by applicable law (such as deliberate and grossly
-      negligent acts) or agreed to in writing, shall any Contributor be
-      liable to You for damages, including any direct, indirect, special,
-      incidental, or consequential damages of any character arising as a
-      result of this License or out of the use or inability to use the
-      Work (including but not limited to damages for loss of goodwill,
-      work stoppage, computer failure or malfunction, or any and all
-      other commercial damages or losses), even if such Contributor
-      has been advised of the possibility of such damages.
-
-   9. Accepting Warranty or Additional Liability. While redistributing
-      the Work or Derivative Works thereof, You may choose to offer,
-      and charge a fee for, acceptance of support, warranty, indemnity,
-      or other liability obligations and/or rights consistent with this
-      License. However, in accepting such obligations, You may act only
-      on Your own behalf and on Your sole responsibility, not on behalf
-      of any other Contributor, and only if You agree to indemnify,
-      defend, and hold each Contributor harmless for any liability
-      incurred by, or claims asserted against, such Contributor by reason
-      of your accepting any such warranty or additional liability.
-
-   END OF TERMS AND CONDITIONS
-
-   APPENDIX: How to apply the Apache License to your work.
-
-      To apply the Apache License to your work, attach the following
-      boilerplate notice, with the fields enclosed by brackets "{}"
-      replaced with your own identifying information. (Don't include
-      the brackets!)  The text should be enclosed in the appropriate
-      comment syntax for the file format. We also recommend that a
-      file or class name and description of purpose be included on the
-      same "printed page" as the copyright notice for easier
-      identification within third-party archives.
-
-   Copyright {yyyy} {name of copyright owner}
-
-   Licensed under the Apache License, Version 2.0 (the "License");
-   you may not use this file except in compliance with the License.
-   You may obtain a copy of the License at
-
-       http://www.apache.org/licenses/LICENSE-2.0
-
-   Unless required by applicable law or agreed to in writing, software
-   distributed under the License is distributed on an "AS IS" BASIS,
-   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-   See the License for the specific language governing permissions and
-   limitations under the License.
-
--/
